@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Glowing Particle Heart</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Arial', sans-serif;
+        }
+
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .title {
+            position: absolute;
+            top: 15%;
+            width: 100%;
+            text-align: center;
+            color: #d1f0ff;
+            font-size: 3rem;
+            font-weight: 300;
+            letter-spacing: 4px;
+            z-index: 2;
+            text-shadow: 0 0 10px rgba(0, 191, 255, 0.6), 0 0 20px rgba(0, 191, 255, 0.4);
+            user-select: none;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="title">Hii, Pookie</h1>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Adjust for high DPI displays
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Configuration Settings
+        const settings = {
+            particleCount: 600,
+            maxVelocity: 2.5,
+            heartScale: 14,      // Size of the heart
+            glowColor: '#00bfff', // Deep sky blue matching the video
+            glowBlur: 6
+        };
+
+        // Mathematical formula to generate heart shape coordinates
+        function getHeartPoint(t) {
+            // Standard parametric equation for a heart
+            const x = 16 * Math.pow(Math.sin(t), 3);
+            const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+            // Invert Y because canvas 0,0 starts at top-left
+            return { x: x * settings.heartScale, y: -y * settings.heartScale };
+        }
+
+        // Particle Object Blueprint
+        class Particle {
+            constructor() {
+                this.reset();
+                // Randomize initial positions anywhere on screen to create the "gathering" effect
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+            }
+
+            reset() {
+                // Pick a target location somewhere along the perimeter of the heart
+                this.targetT = Math.random() * Math.PI * 2;
+                const targetPos = getHeartPoint(this.targetT);
+                
+                this.targetX = targetPos.x;
+                this.targetY = targetPos.y;
+
+                // Physics attributes
+                this.vx = (Math.random() - 0.5) * settings.maxVelocity;
+                this.vy = (Math.random() - 0.5) * settings.maxVelocity;
+                this.speedFactor = 0.02 + Math.random() * 0.03;
+                this.radius = 0.5 + Math.random() * 1.8;
+                this.alpha = 0.2 + Math.random() * 0.8;
+                
+                // Slight variance so they don't look static on the target line
+                this.wanderX = (Math.random() - 0.5) * 15;
+                this.wanderY = (Math.random() - 0.5) * 15;
+            }
+
+            update(centerX, centerY, beatScale) {
+                // Dynamic scaling to simulate a breathing/beating animation
+                const finalTargetX = centerX + (this.targetX + this.wanderX) * beatScale;
+                const finalTargetY = centerY + (this.targetY + this.wanderY) * beatScale;
+
+                // Move toward target using basic easing
+                this.x += (finalTargetX - this.x) * this.speedFactor + this.vx;
+                this.y += (finalTargetY - this.y) * this.speedFactor + this.vy;
+
+                // Subtle fluid wave/friction so they drift naturally
+                this.vx *= 0.98;
+                this.vy *= 0.98;
+            }
+
+            draw() {
+                ctx.fillStyle = `rgba(0, 191, 255, ${this.alpha})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Initialize particle array
+        const particles = [];
+        for (let i = 0; i < settings.particleCount; i++) {
+            particles.push(new Particle());
+        }
+
+        let time = 0;
+
+        // Main Animation Loop
+        function animate() {
+            // Instead of fully clearing the frame, draw a translucent black rectangle
+            // This leaves a slight motion blur trail behind moving particles
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2 + 30; // Centered vertically, offset slightly lower
+
+            // Create a rhythmic beating cycle using a sine wave
+            time += 0.04;
+            const beatScale = 1 + Math.sin(time) * 0.08;
+
+            // Apply global neon bloom effect
+            ctx.shadowBlur = settings.glowBlur;
+            ctx.shadowColor = settings.glowColor;
+
+            // Process every particle
+            particles.forEach(particle => {
+                particle.update(centerX, centerY, beatScale);
+                particle.draw();
+            });
+
+            // Reset glow state so performance doesn't drag
+            ctx.shadowBlur = 0;
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
